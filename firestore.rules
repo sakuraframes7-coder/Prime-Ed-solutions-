@@ -1,0 +1,256 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function emailToGrantId(email) {
+      return email.lower().replace('[^a-zA-Z0-9_\\-]', '_');
+    }
+
+    function isPrimaryOwner() {
+      return isVerifiedUser() &&
+        request.auth.token.email != null &&
+        request.auth.token.email.lower() == 'onlinestore.info.lk@gmail.com';
+    }
+
+    function isGrantedEditor() {
+      return isVerifiedUser() &&
+        request.auth.token.email != null &&
+        exists(/databases/$(database)/documents/access_grants/$(emailToGrantId(request.auth.token.email))) &&
+        get(/databases/$(database)/documents/access_grants/$(emailToGrantId(request.auth.token.email))).data.email == request.auth.token.email.lower();
+    }
+
+    function isEditor() {
+      return isPrimaryOwner() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))) ||
+        isGrantedEditor();
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidLearningMaterial(data) {
+      return data.keys().hasAll([
+        'title', 'description', 'subject', 'folder', 'lecturerId', 'lecturerName',
+        'materialType', 'url', 'fileName', 'fileSize', 'mimeType',
+        'topic', 'uploadedBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'description', 'subject', 'folder', 'lecturerId', 'lecturerName',
+        'materialType', 'url', 'fileName', 'fileSize', 'mimeType',
+        'topic', 'uploadedBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+      data.description is string && data.description.size() <= 1000 &&
+      data.subject is string && data.subject in ['Economics', 'Accounting', 'Business Studies'] &&
+      data.folder is string && data.folder in ['theory', 'revision', 'past_papers'] &&
+      data.lecturerId is string && data.lecturerId.size() >= 1 && data.lecturerId.size() <= 80 && data.lecturerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.lecturerName is string && data.lecturerName.size() >= 1 && data.lecturerName.size() <= 80 &&
+      data.materialType is string && data.materialType in ['pdf', 'image', 'audio', 'video', 'video_link'] &&
+      data.url is string && data.url.size() >= 1 && data.url.size() <= 1000 &&
+      data.fileName is string && data.fileName.size() <= 200 &&
+      data.fileSize is number && data.fileSize >= 0 && data.fileSize <= 524288000 &&
+      data.mimeType is string && data.mimeType.size() <= 120 &&
+      data.topic is string && data.topic.size() <= 100 &&
+      data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 128 && data.uploadedBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMaterialOverride(data, materialId) {
+      return data.keys().hasAll([
+        'materialId', 'deleted', 'title', 'description', 'subject', 'folder',
+        'lecturerId', 'lecturerName', 'topic', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'materialId', 'deleted', 'title', 'description', 'subject', 'folder',
+        'lecturerId', 'lecturerName', 'topic', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.materialId is string && data.materialId == materialId && isValidId(data.materialId) &&
+      data.deleted is bool &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+      data.description is string && data.description.size() <= 1000 &&
+      data.subject is string && data.subject in ['Economics', 'Accounting', 'Business Studies'] &&
+      data.folder is string && data.folder in ['theory', 'revision', 'past_papers'] &&
+      data.lecturerId is string && data.lecturerId.size() >= 1 && data.lecturerId.size() <= 80 && data.lecturerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.lecturerName is string && data.lecturerName.size() >= 1 && data.lecturerName.size() <= 80 &&
+      data.topic is string && data.topic.size() <= 100 &&
+      data.updatedBy is string && data.updatedBy == request.auth.uid && isValidId(data.updatedBy) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserBookmark(data, userId, materialId) {
+      return data.keys().hasAll(['materialId', 'userId', 'completed', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['materialId', 'userId', 'completed', 'createdAt', 'updatedAt']) &&
+      data.materialId is string && data.materialId == materialId && isValidId(data.materialId) &&
+      data.userId is string && data.userId == userId && isValidId(data.userId) &&
+      data.completed is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt']) &&
+      data.keys().hasOnly(['uid', 'createdAt']) &&
+      data.uid is string && data.uid == userId && isValidId(data.uid) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAccessGrant(data, grantId) {
+      return data.keys().hasAll(['email', 'label', 'grantedBy', 'createdAt']) &&
+      data.keys().hasOnly(['email', 'label', 'grantedBy', 'createdAt']) &&
+      data.email is string &&
+      data.email.size() >= 5 &&
+      data.email.size() <= 120 &&
+      data.email == data.email.lower() &&
+      data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+      emailToGrantId(data.email) == grantId &&
+      data.label is string && data.label.size() <= 80 &&
+      data.grantedBy is string && data.grantedBy == request.auth.uid && isValidId(data.grantedBy) &&
+      data.createdAt is timestamp;
+    }
+
+    // 4. Connection Diagnostic Document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // 5. Learning Materials Collection (Public read, Editor write)
+    match /materials/{materialId} {
+      allow get: if isValidId(materialId);
+      allow list: if existing().subject in ['Economics', 'Accounting', 'Business Studies'];
+
+      allow create: if isEditor() &&
+        isValidId(materialId) &&
+        isValidLearningMaterial(incoming()) &&
+        incoming().uploadedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isEditor() &&
+        isValidId(materialId) &&
+        isValidLearningMaterial(incoming()) &&
+        incoming().uploadedBy == existing().uploadedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'subject', 'folder', 'lecturerId', 'lecturerName',
+          'materialType', 'url', 'fileName', 'fileSize', 'mimeType',
+          'topic', 'updatedAt'
+        ]);
+
+      allow delete: if isEditor() && isValidId(materialId);
+    }
+
+    // 6. Built-in Material Overrides (Public read, Editor write)
+    match /material_overrides/{materialId} {
+      allow get: if isValidId(materialId);
+      allow list: if existing().subject in ['Economics', 'Accounting', 'Business Studies'];
+
+      allow create: if isEditor() &&
+        isValidId(materialId) &&
+        materialId.matches('^builtin-[a-zA-Z0-9_\\-]+$') &&
+        isValidMaterialOverride(incoming(), materialId) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isEditor() &&
+        isValidId(materialId) &&
+        isValidMaterialOverride(incoming(), materialId) &&
+        incoming().materialId == existing().materialId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'deleted', 'title', 'description', 'subject', 'folder',
+          'lecturerId', 'lecturerName', 'topic', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isEditor() && isValidId(materialId);
+    }
+
+    // 7. Student Bookmarks & Completion Tracking (PII/User-Scoped)
+    match /users/{userId}/bookmarks/{materialId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(materialId);
+      allow list: if isOwner(userId) && isValidId(userId) && existing().userId == request.auth.uid;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(materialId) &&
+        isValidUserBookmark(incoming(), userId, materialId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          materialId.matches('^builtin-[a-zA-Z0-9_\\-]+$') ||
+          exists(/databases/$(database)/documents/materials/$(materialId))
+        );
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(materialId) &&
+        isValidUserBookmark(incoming(), userId, materialId) &&
+        incoming().materialId == existing().materialId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(materialId);
+    }
+
+    // 8. Admin UID Records (Owner-only management)
+    match /admins/{userId} {
+      allow get: if (isOwner(userId) || isPrimaryOwner()) && isValidId(userId);
+      allow list: if isPrimaryOwner() && existing().uid is string;
+      allow create: if isPrimaryOwner() &&
+        isValidId(userId) &&
+        isValidAdminRecord(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isPrimaryOwner() && isValidId(userId);
+    }
+
+    // 9. Email Access Grants (Owner-only list/create/delete; user can check own grant)
+    match /access_grants/{grantId} {
+      allow get: if isValidId(grantId) && (
+        isPrimaryOwner() ||
+        (
+          isVerifiedUser() &&
+          request.auth.token.email != null &&
+          grantId == emailToGrantId(request.auth.token.email) &&
+          (resource == null || existing().email == request.auth.token.email.lower())
+        )
+      );
+      allow list: if isPrimaryOwner() && existing().email is string;
+      allow create: if isPrimaryOwner() &&
+        isValidId(grantId) &&
+        isValidAccessGrant(incoming(), grantId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isPrimaryOwner() && isValidId(grantId);
+    }
+  }
+}

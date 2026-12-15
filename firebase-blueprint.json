@@ -1,0 +1,287 @@
+{
+  "entities": {
+    "LearningMaterial": {
+      "title": "LearningMaterial",
+      "description": "Educational resource uploaded by an authorized editor for a specific subject, lecturer or past paper folder, and folder category.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Display title of the learning material."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Optional summary or study notes for students."
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Economics", "Accounting", "Business Studies"],
+          "description": "Academic subject name."
+        },
+        "folder": {
+          "type": "string",
+          "enum": ["theory", "revision", "past_papers"],
+          "description": "Target folder inside the lecturer or past papers section."
+        },
+        "lecturerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identifier of the lecturer or past papers subject folder."
+        },
+        "lecturerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Full display name of the lecturer or Past Papers label."
+        },
+        "materialType": {
+          "type": "string",
+          "enum": ["pdf", "image", "audio", "video", "video_link"],
+          "description": "Media format of the learning material."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Uploaded file path or external video link URL."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Original uploaded file name if applicable."
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "File size in bytes (0 for external links)."
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "MIME content type of the uploaded file."
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Lesson unit or topic label."
+        },
+        "uploadedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified editor who uploaded the material."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "subject",
+        "folder",
+        "lecturerId",
+        "lecturerName",
+        "materialType",
+        "url",
+        "fileName",
+        "fileSize",
+        "mimeType",
+        "topic",
+        "uploadedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MaterialOverride": {
+      "title": "MaterialOverride",
+      "description": "Editor override or soft-delete record for built-in catalog items.",
+      "type": "object",
+      "properties": {
+        "materialId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Economics", "Accounting", "Business Studies"]
+        },
+        "folder": {
+          "type": "string",
+          "enum": ["theory", "revision", "past_papers"]
+        },
+        "lecturerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lecturerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "materialId",
+        "deleted",
+        "title",
+        "description",
+        "subject",
+        "folder",
+        "lecturerId",
+        "lecturerName",
+        "topic",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "UserBookmark": {
+      "title": "UserBookmark",
+      "description": "Student bookmark or completed status for a learning material.",
+      "type": "object",
+      "properties": {
+        "materialId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["materialId", "userId", "completed", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized admin UID record for uploading and managing materials.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "AccessGrant": {
+      "title": "AccessGrant",
+      "description": "Email-based upload/edit/delete access grant managed solely by the primary owner.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Lowercase Google email address granted editor access."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Optional role or lecturer label."
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "label", "grantedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/LearningMaterial" },
+      "description": "Publicly readable catalog of uploaded PDFs, images, audio, videos, and video links; editor-only writes."
+    },
+    "/material_overrides/{materialId}": {
+      "schema": { "$ref": "#/entities/MaterialOverride" },
+      "description": "Publicly readable edits or deletions applied to built-in catalog items; editor-only writes."
+    },
+    "/users/{userId}/bookmarks/{materialId}": {
+      "schema": { "$ref": "#/entities/UserBookmark" },
+      "description": "Private per-student bookmarks and completion states."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin UID membership records managed by the primary owner."
+    },
+    "/access_grants/{grantId}": {
+      "schema": { "$ref": "#/entities/AccessGrant" },
+      "description": "Email-based access grants managed exclusively by the primary owner."
+    }
+  }
+}

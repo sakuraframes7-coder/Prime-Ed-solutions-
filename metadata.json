@@ -1,0 +1,6 @@
+{
+  "name": "Daybook",
+  "description": "An offline-first cross-platform PWA for tasks, quick notes, and focus sessions across Android, iOS, and Windows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
